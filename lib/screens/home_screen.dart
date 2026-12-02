@@ -9,14 +9,14 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       appBar: AppBar(
-        title: const Text('پینگ چت', style: TextStyle(fontFamily: 'Vazirmatn')),
+        title: const Text('پینگ چت'),
         backgroundColor: AppColors.darkSurface,
         foregroundColor: Colors.white,
       ),
       body: const Center(
         child: Text(
           'لیست چت‌ها اینجا نمایش داده می‌شود',
-          style: TextStyle(color: Colors.white70, fontFamily: 'Vazirmatn'),
+          style: TextStyle(color: Colors.white70),
         ),
       ),
       floatingActionButton: FloatingActionButton(
