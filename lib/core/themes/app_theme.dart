@@ -12,7 +12,6 @@ class AppTheme {
         surface: AppColors.lightSurface,
         onSurface: AppColors.lightTextPrimary,
       ),
-      fontFamily: 'Vazirmatn',
       useMaterial3: true,
     );
   }
@@ -27,7 +26,6 @@ class AppTheme {
         surface: AppColors.darkSurface,
         onSurface: AppColors.darkTextPrimary,
       ),
-      fontFamily: 'Vazirmatn',
       useMaterial3: true,
     );
   }
