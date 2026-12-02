@@ -57,7 +57,6 @@ class _SplashScreenState extends State<SplashScreen> {
                 color: Colors.white,
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
-                fontFamily: 'Inter',
               ),
             ),
             const SizedBox(height: 8),
@@ -66,7 +65,6 @@ class _SplashScreenState extends State<SplashScreen> {
               style: TextStyle(
                 color: Colors.white.withOpacity(0.7),
                 fontSize: 16,
-                fontFamily: 'Inter',
               ),
             ),
           ],
