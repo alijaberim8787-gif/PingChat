@@ -85,10 +85,9 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           _buildChatsList(theme, isDark),
           _buildSettings(theme),
-          _buildProfile(theme, isDark),
+          _buildProfile(theme),
         ],
       ),
-      // --- نوار پایین شیشه‌ای (طرح تلگرام) ---
       bottomNavigationBar: ClipRRect(
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
@@ -107,9 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       floatingActionButton: _currentIndex == 0 ? FloatingActionButton(
-        onPressed: _showStartChatDialog,
-        backgroundColor: AppColors.primary,
-        child: const Icon(Icons.add_comment_rounded, color: Colors.white),
+        onPressed: _showStartChatDialog, backgroundColor: AppColors.primary, child: const Icon(Icons.add_comment_rounded, color: Colors.white),
       ).animate().scale(curve: Curves.easeOutBack) : null,
     );
   }
@@ -117,10 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildNavItem(int index, IconData icon, String label, ThemeData theme) {
     final isSelected = _currentIndex == index;
     return GestureDetector(
-      onTap: () {
-        if (index == 0) _loadChats();
-        setState(() => _currentIndex = index);
-      },
+      onTap: () { if (index == 0) _loadChats(); setState(() => _currentIndex = index); },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -137,15 +131,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // --- ۱. لیست چت‌ها ---
   Widget _buildChatsList(ThemeData theme, bool isDark) {
     if (_isLoadingChats) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
     
-    // دکمه پیام‌های ذخیره شده (همیشه بالای لیست)
     final savedChat = ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       leading: const CircleAvatar(radius: 26, backgroundColor: AppColors.primary, child: Icon(Icons.bookmark, color: Colors.white)),
-      title: const Text('پیام‌های ذخیره شده', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      title: Text('پیام‌های ذخیره شده', style: TextStyle(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold)),
       subtitle: const Text('یادداشت‌های شخصی شما', style: TextStyle(color: Colors.grey)),
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(currentUser: widget.user, contactId: widget.user['id'], contactName: 'پیام‌های ذخیره شده'))).then((_) => _loadChats()),
     );
@@ -170,18 +162,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // --- ۲. پروفایل (بازطراحی شده) ---
-  Widget _buildProfile(ThemeData theme, bool isDark) {
+  Widget _buildProfile(ThemeData theme) {
     return SingleChildScrollView(
       child: Column(
         children: [
-          // هدر پروفایل با گرادیان
           Container(
             width: double.infinity,
             padding: const EdgeInsets.only(top: 60, bottom: 30),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [AppColors.primary, AppColors.secondary], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            ),
+            decoration: const BoxDecoration(gradient: LinearGradient(colors: [AppColors.primary, AppColors.secondary], begin: Alignment.topLeft, end: Alignment.bottomRight)),
             child: Column(
               children: [
                 const CircleAvatar(radius: 50, backgroundColor: Colors.white24, child: Icon(Icons.person, size: 60, color: Colors.white)),
@@ -198,7 +186,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          // گزینه‌های زیر پروفایل
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -230,7 +217,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // --- ۳. تنظیمات (۲۰ قابلیت) ---
   Widget _buildSettings(ThemeData theme) {
     return ListView(
       padding: const EdgeInsets.all(16),
