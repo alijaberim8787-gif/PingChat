@@ -27,8 +27,11 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Create Platform Folders (android/ios)
-        run: flutter create . --platforms=android
+      # پاک کردن پوشه اندروید (در صورت وجود) و ساخت مجدد آن توسط فلاتر
+      - name: Clean and Recreate Android Folder
+        run: |
+          rm -rf android
+          flutter create . --platforms=android
 
       - name: Install dependencies
         run: flutter pub get
