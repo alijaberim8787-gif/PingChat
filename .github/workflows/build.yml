@@ -27,7 +27,6 @@ jobs:
           channel: 'stable'
           cache: true
 
-      # مرحله جدید: ایجاد پوشه‌های بومی (اندروید) در صورت نبود
       - name: Create Platform Folders (android/ios)
         run: flutter create . --platforms=android
 
@@ -35,11 +34,11 @@ jobs:
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ping-chat-release-apk
-          path: build/app/outputs/flutter-apk/*.apk
+          name: ping-chat-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7
