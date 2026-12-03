@@ -3,7 +3,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  static const String baseUrl = 'https://mrpingo.ir/api'; 
+  // آدرس هاست شما
+  static const String baseUrl = 'https://mrpingo.ir/api';
 
   static Future<Map<String, dynamic>> login(String username, String password) async {
     try {
@@ -11,20 +12,20 @@ class ApiService {
         Uri.parse('$baseUrl/login'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'username': username, 'password': password}),
-      ).timeout(const Duration(seconds: 10));
-      
+      ).timeout(const Duration(seconds: 15));
+
       final data = jsonDecode(response.body);
       if (response.statusCode == 200) {
         await _saveToken(data['token']);
         return data['user'];
       } else {
-        throw Exception(data['message'] ?? 'خطا در ورود');
+        throw Exception(data['message'] ?? 'نام کاربری یا رمز عبور اشتباه است');
       }
-    } on Exception catch (e) {
+    } catch (e) {
       if (e.toString().contains('SocketException') || e.toString().contains('Failed host lookup')) {
-        throw Exception('خطا در اتصال به سرور. لطفا اینترنت یا DNS گوشی خود را بررسی کنید.');
+        throw Exception('خطا در اتصال به سرور. لطفاً اینترنت یا DNS گوشی خود را بررسی کنید.');
       }
-      rethrow;
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
     }
   }
 
@@ -34,20 +35,20 @@ class ApiService {
         Uri.parse('$baseUrl/register'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'username': username, 'password': password, 'displayName': displayName}),
-      ).timeout(const Duration(seconds: 10));
-      
+      ).timeout(const Duration(seconds: 15));
+
       final data = jsonDecode(response.body);
       if (response.statusCode == 201) {
         await _saveToken(data['token']);
         return data['user'];
       } else {
-        throw Exception(data['message'] ?? 'خطا در ثبت‌نام');
+        throw Exception(data['message'] ?? 'این نام کاربری قبلا گرفته شده است');
       }
-    } on Exception catch (e) {
+    } catch (e) {
       if (e.toString().contains('SocketException') || e.toString().contains('Failed host lookup')) {
-        throw Exception('خطا در اتصال به سرور. لطفا اینترنت یا DNS گوشی خود را بررسی کنید.');
+        throw Exception('خطا در اتصال به سرور. لطفاً اینترنت یا DNS گوشی خود را بررسی کنید.');
       }
-      rethrow;
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
     }
   }
 
