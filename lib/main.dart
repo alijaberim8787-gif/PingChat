@@ -1,13 +1,16 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'core/themes/app_theme.dart';
 import 'screens/splash_screen.dart';
 
 void main() {
   runApp(
     ChangeNotifierProvider(
-      create: (_) => ThemeProvider(),
+      create: (_) => ThemeProvider()..loadTheme(),
       child: const PingChatApp(),
     ),
   );
@@ -15,10 +18,24 @@ void main() {
 
 class ThemeProvider extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.dark;
+
   bool get isDarkMode => themeMode == ThemeMode.dark;
-  void toggleTheme() {
-    themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
+
+  Future<void> loadTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isDark = prefs.getBool('ping_chat_dark_mode') ?? true;
+
+    themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
     notifyListeners();
+  }
+
+  Future<void> toggleTheme() async {
+    themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
+
+    notifyListeners();
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('ping_chat_dark_mode', isDarkMode);
   }
 }
 
@@ -40,9 +57,15 @@ class PingChatApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
+          supportedLocales: const [
+            Locale('fa', 'IR'),
+            Locale('en', 'US'),
+          ],
           locale: const Locale('fa', 'IR'),
-          builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+          builder: (context, child) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
           home: const SplashScreen(),
         );
       },
