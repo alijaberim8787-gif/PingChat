@@ -3,9 +3,10 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // آدرس هاست شما
+  // آدرس دقیق هاست شما
   static const String baseUrl = 'https://mrpingo.ir/api';
 
+  // --- توابع احراز هویت ---
   static Future<Map<String, dynamic>> login(String username, String password) async {
     try {
       final response = await http.post(
@@ -16,16 +17,13 @@ class ApiService {
 
       final data = jsonDecode(response.body);
       if (response.statusCode == 200) {
-        await _saveToken(data['token']);
+        await _saveUserData(data['user']);
         return data['user'];
       } else {
         throw Exception(data['message'] ?? 'نام کاربری یا رمز عبور اشتباه است');
       }
     } catch (e) {
-      if (e.toString().contains('SocketException') || e.toString().contains('Failed host lookup')) {
-        throw Exception('خطا در اتصال به سرور. لطفاً اینترنت یا DNS گوشی خود را بررسی کنید.');
-      }
-      throw Exception(e.toString().replaceAll('Exception: ', ''));
+      throw Exception(_handleError(e));
     }
   }
 
@@ -38,22 +36,60 @@ class ApiService {
       ).timeout(const Duration(seconds: 15));
 
       final data = jsonDecode(response.body);
-      if (response.statusCode == 201) {
-        await _saveToken(data['token']);
+      // رفع باگ: هم کد 200 و هم 201 را قبول میکنیم
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        await _saveUserData(data['user']);
         return data['user'];
       } else {
-        throw Exception(data['message'] ?? 'این نام کاربری قبلا گرفته شده است');
+        throw Exception(data['message'] ?? 'خطا در ثبت‌نام');
       }
     } catch (e) {
-      if (e.toString().contains('SocketException') || e.toString().contains('Failed host lookup')) {
-        throw Exception('خطا در اتصال به سرور. لطفاً اینترنت یا DNS گوشی خود را بررسی کنید.');
-      }
-      throw Exception(e.toString().replaceAll('Exception: ', ''));
+      throw Exception(_handleError(e));
     }
   }
 
-  static Future<void> _saveToken(String token) async {
+  // --- توابع پیام‌ها ---
+  static Future<bool> sendMessage(int senderId, int receiverId, String text) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/send_message'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'sender_id': senderId, 'receiver_id': receiverId, 'text': text}),
+      ).timeout(const Duration(seconds: 10));
+      return response.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  static Future<List<dynamic>> getMessages(int user1, int user2) async {
+    try {
+      final response = await http.get(Uri.parse('$baseUrl/get_messages/$user1/$user2')).timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      }
+      return [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // --- مدیریت خطاها و ذخیره اطلاعات ---
+  static String _handleError(dynamic e) {
+    String errorMsg = e.toString().replaceAll('Exception: ', '');
+    if (errorMsg.contains('SocketException') || errorMsg.contains('Failed host lookup')) {
+      return 'خطا در اتصال به سرور. اینترنت خود را بررسی کنید.';
+    }
+    return errorMsg;
+  }
+
+  static Future<void> _saveUserData(Map<String, dynamic> user) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('authToken', token);
+    await prefs.setString('user_data', jsonEncode(user));
+  }
+  
+  static Future<void> logout() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('user_data');
   }
 }
