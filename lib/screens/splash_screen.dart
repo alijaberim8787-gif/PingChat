@@ -61,7 +61,11 @@ class _SplashScreenState extends State<SplashScreen> {
             )
             .animate(onPlay: (controller) => controller.repeat(reverse: true))
             .scale(begin: const Offset(0.9, 0.9), end: const Offset(1.1, 1.1), duration: 1.5.seconds, curve: Curves.easeInOut)
-            .boxShadow(color: AppColors.secondary.withOpacity(0.3), blurRadius: 50, spreadRadius: 10),
+            .boxShadow(
+              begin: BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 50, spreadRadius: 10),
+              end: BoxShadow(color: AppColors.secondary.withOpacity(0.6), blurRadius: 80, spreadRadius: 20),
+              duration: 1.5.seconds,
+            ),
             
             const SizedBox(height: 40),
             
