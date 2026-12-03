@@ -1,31 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
 class AppTheme {
-  static ThemeData get lightTheme {
-    return ThemeData(
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: AppColors.lightBackground,
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.primaryPurple,
-        secondary: AppColors.secondaryBlue,
-        surface: AppColors.lightSurface,
-        onSurface: AppColors.lightTextPrimary,
-      ),
-      useMaterial3: true,
-    );
-  }
-
   static ThemeData get darkTheme {
     return ThemeData(
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.darkBackground,
+      scaffoldBackgroundColor: AppColors.background,
       colorScheme: const ColorScheme.dark(
-        primary: AppColors.primaryPurple,
-        secondary: AppColors.secondaryBlue,
-        surface: AppColors.darkSurface,
-        onSurface: AppColors.darkTextPrimary,
+        primary: AppColors.primary,
+        secondary: AppColors.secondary,
+        surface: AppColors.surface,
+        onSurface: AppColors.textPrimary,
       ),
+      textTheme: GoogleFonts.vazirmatnTextTheme(ThemeData.dark().textTheme),
       useMaterial3: true,
     );
   }
