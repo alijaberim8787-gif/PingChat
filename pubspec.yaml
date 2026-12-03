@@ -15,8 +15,8 @@ dependencies:
   http: ^1.1.0
   shared_preferences: ^2.2.2
   google_fonts: ^6.1.0
-  flutter_animate: ^4.5.0 # پکیج انیمیشن‌های مدرن
-  intl: ^0.19.0
+  flutter_animate: ^4.5.0
+  intl: ^0.20.3
 
 flutter:
   uses-material-design: true
