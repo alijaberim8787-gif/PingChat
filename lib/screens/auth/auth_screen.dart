@@ -62,7 +62,7 @@ class _AuthScreenState extends State<AuthScreen> {
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg, style: const TextStyle(fontFamily: 'Vazirmatn')),
+        content: Text(msg),
         backgroundColor: Colors.redAccent,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -76,73 +76,46 @@ class _AuthScreenState extends State<AuthScreen> {
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
-          // هاله‌های نورانی پس‌زمینه (با انیمیشن استاندارد فلاتر برای جلوگیری از خطا)
+          // هاله‌های نورانی پس‌زمینه
           Positioned(
             top: -100, right: -100,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 1.0, end: 1.2),
-              duration: const Duration(seconds: 3),
-              curve: Curves.easeInOut,
-              builder: (context, value, child) {
-                return Transform.scale(
-                  scale: value,
-                  child: Container(
-                    width: 300, height: 300,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.primary.withOpacity(0.2)),
-                  ),
-                );
-              },
-            ),
+            child: Container(
+              width: 300, height: 300,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.primary.withOpacity(0.15)),
+            ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(begin: const Offset(1,1), end: const Offset(1.2, 1.2), duration: 3.seconds),
           ),
           Positioned(
             bottom: -50, left: -100,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 1.0, end: 1.2),
-              duration: const Duration(seconds: 4),
-              curve: Curves.easeInOut,
-              builder: (context, value, child) {
-                return Transform.scale(
-                  scale: value,
-                  child: Container(
-                    width: 250, height: 250,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.secondary.withOpacity(0.15)),
-                  ),
-                );
-              },
-            ),
+            child: Container(
+              width: 250, height: 250,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.secondary.withOpacity(0.1)),
+            ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(begin: const Offset(1,1), end: const Offset(1.3, 1.3), duration: 4.seconds),
           ),
           
-          // بدنه اصلی
           Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // لوگو
-                  const Icon(Icons.chat_bubble_rounded, size: 80, color: AppColors.primary)
+                  const Icon(Icons.chat_bubble_rounded, size: 70, color: AppColors.primary)
                       .animate().scale(duration: 600.ms, curve: Curves.easeOutBack).fadeIn(),
-                  const SizedBox(height: 10),
-                  const Text('Ping Chat', style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white))
-                      .animate().slideY(begin: 0.5).fadeIn(delay: 200.ms),
+                  const SizedBox(height: 20),
                   
-                  const SizedBox(height: 40),
-
-                  // کارت شیشه‌ای (Glassmorphism)
+                  // کارت شیشه‌ای
                   ClipRRect(
                     borderRadius: BorderRadius.circular(24),
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                       child: Container(
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: AppColors.surface.withOpacity(0.4),
+                          color: AppColors.surface.withOpacity(0.5),
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(color: Colors.white.withOpacity(0.1)),
                         ),
                         child: Column(
                           children: [
-                            // دکمه‌های تغییر حالت (ورود / ثبت نام)
+                            // دکمه‌های تعویض حالت
                             Container(
                               height: 50,
                               decoration: BoxDecoration(
@@ -184,7 +157,6 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                             const SizedBox(height: 30),
 
-                            // فیلدهای ورودی
                             AnimatedSize(
                               duration: const Duration(milliseconds: 300),
                               child: Column(
@@ -202,7 +174,6 @@ class _AuthScreenState extends State<AuthScreen> {
                             
                             const SizedBox(height: 30),
 
-                            // دکمه ثبت / ورود با گرادیان
                             SizedBox(
                               width: double.infinity,
                               height: 55,
