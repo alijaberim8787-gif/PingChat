@@ -13,12 +13,9 @@ void main() {
   );
 }
 
-// کلاس مدیریت تم (تاریک/روشن)
 class ThemeProvider extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.dark;
-
   bool get isDarkMode => themeMode == ThemeMode.dark;
-
   void toggleTheme() {
     themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
     notifyListeners();
@@ -45,12 +42,7 @@ class PingChatApp extends StatelessWidget {
           ],
           supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
           locale: const Locale('fa', 'IR'),
-          builder: (context, child) {
-            return Directionality(
-              textDirection: TextDirection.rtl,
-              child: child!,
-            );
-          },
+          builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
           home: const SplashScreen(),
         );
       },
