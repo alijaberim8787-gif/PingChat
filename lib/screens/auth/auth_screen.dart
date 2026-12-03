@@ -39,7 +39,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  // تابع نمایش خطا از بالای صفحه
   void _showError(String msg) {
     OverlayState overlayState = Overlay.of(context);
     OverlayEntry overlayEntry = OverlayEntry(
@@ -50,11 +49,7 @@ class _AuthScreenState extends State<AuthScreen> {
           color: Colors.transparent,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: Colors.redAccent,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10)],
-            ),
+            decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10)]),
             child: Text(msg, style: const TextStyle(color: Colors.white, fontFamily: 'Vazirmatn', fontSize: 14), textAlign: TextAlign.center),
           ).animate().slideY(begin: -1, end: 0, curve: Curves.easeOutBack),
         ),
