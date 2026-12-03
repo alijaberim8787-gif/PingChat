@@ -13,7 +13,7 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  bool _isLogin = true; // تعیین حالت: ورود یا ثبت‌نام
+  bool _isLogin = true; 
   bool _isLoading = false;
 
   final _nameController = TextEditingController();
@@ -76,20 +76,40 @@ class _AuthScreenState extends State<AuthScreen> {
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
-          // هاله‌های نورانی پس‌زمینه
+          // هاله‌های نورانی پس‌زمینه (با انیمیشن استاندارد فلاتر برای جلوگیری از خطا)
           Positioned(
             top: -100, right: -100,
-            child: Container(
-              width: 300, height: 300,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.primary.withOpacity(0.2)),
-            ).animate().scale(duration: 2.seconds, curve: Curves.easeInOut).then().scale(begin: 1.1, end: 1, duration: 2.seconds),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 1.0, end: 1.2),
+              duration: const Duration(seconds: 3),
+              curve: Curves.easeInOut,
+              builder: (context, value, child) {
+                return Transform.scale(
+                  scale: value,
+                  child: Container(
+                    width: 300, height: 300,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.primary.withOpacity(0.2)),
+                  ),
+                );
+              },
+            ),
           ),
           Positioned(
             bottom: -50, left: -100,
-            child: Container(
-              width: 250, height: 250,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.secondary.withOpacity(0.15)),
-            ).animate().scale(duration: 3.seconds, curve: Curves.easeInOut).then().scale(begin: 1.1, end: 1, duration: 3.seconds),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 1.0, end: 1.2),
+              duration: const Duration(seconds: 4),
+              curve: Curves.easeInOut,
+              builder: (context, value, child) {
+                return Transform.scale(
+                  scale: value,
+                  child: Container(
+                    width: 250, height: 250,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.secondary.withOpacity(0.15)),
+                  ),
+                );
+              },
+            ),
           ),
           
           // بدنه اصلی
