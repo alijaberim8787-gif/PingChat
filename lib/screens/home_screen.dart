@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:provider/provider.dart';
+import '../main.dart'; // برای دسترسی به ThemeProvider
 import '../core/constants/app_colors.dart';
 import 'chat_screen.dart';
+import 'auth/auth_screen.dart';
+import '../services/api_service.dart';
 
 class HomeScreen extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -14,136 +18,173 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
 
-  // داده‌های تستی برای شبیه‌سازی لیست چت‌ها طبق عکس
-  final List<Map<String, dynamic>> dummyChats = [
-    {'name': 'گروه دوستان', 'msg': 'علی: سلام بچه‌ها', 'time': '21:45', 'unread': 12, 'isGroup': true},
-    {'name': 'کانال اخبار', 'msg': 'آخرین اخبار ایران...', 'time': '20:30', 'unread': 3, 'isChannel': true},
-    {'name': 'سارا', 'msg': 'تا فردا می‌بینمت 😊', 'time': '19:20', 'unread': 0, 'isGroup': false},
-    {'name': 'مهدی', 'msg': 'باشه حتما', 'time': '18:10', 'unread': 0, 'isGroup': false},
-    {'name': 'گیم پارتی', 'msg': 'شروع شد!', 'time': '17:50', 'unread': 0, 'isGroup': true},
-  ];
+  // دیالوگ برای شروع چت جدید (گرفتن آیدی کاربر مقابل)
+  void _showStartChatDialog() {
+    final TextEditingController idController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: const Text('شروع چت جدید', style: TextStyle(color: Colors.white)),
+          content: TextField(
+            controller: idController,
+            keyboardType: TextInputType.number,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: 'آیدی عددی کاربر را وارد کنید',
+              hintStyle: const TextStyle(color: Colors.grey),
+              filled: true,
+              fillColor: AppColors.background,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('لغو', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final id = int.tryParse(idController.text.trim());
+                if (id != null) {
+                  Navigator.pop(context);
+                  // رفتن به صفحه چت با آیدی وارد شده
+                  Navigator.push(context, MaterialPageRoute(
+                    builder: (_) => ChatScreen(
+                      currentUser: widget.user,
+                      contactId: id,
+                      contactName: 'کاربر $id',
+                    )
+                  ));
+                }
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              child: const Text('شروع چت', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
-        title: const Text('پینگ چت', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          'پینگ چت',
+          style: TextStyle(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 24),
+        ).animate().fadeIn().slideX(),
         actions: [
-          IconButton(icon: const Icon(Icons.search, color: Colors.white), onPressed: () {}),
+          // دکمه تغییر تم
+          IconButton(
+            icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, color: theme.colorScheme.onSurface),
+            onPressed: () => Provider.of<ThemeProvider>(context, listen: false).toggleTheme(),
+          ).animate().scale(delay: 200.ms),
+          // دکمه خروج
+          IconButton(
+            icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
+            onPressed: () async {
+              await ApiService.logout();
+              if (mounted) {
+                Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const AuthScreen()), (route) => false);
+              }
+            },
+          ),
         ],
       ),
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          _buildChatsList(), // تب اول: چت‌ها
-          const Center(child: Text('تماس‌ها', style: TextStyle(color: Colors.white))), // تب دوم: تماس‌ها
-          const Center(child: Text('گروه‌ها', style: TextStyle(color: Colors.white))), // تب سوم: گروه‌ها
-          _buildProfile(), // تب چهارم: تنظیمات/پروفایل
+          _buildEmptyState('هنوز چتی ندارید', 'برای شروع، روی دکمه + کلیک کنید', Icons.chat_bubble_outline_rounded),
+          _buildEmptyState('هنوز تماسی ندارید', 'تاریخچه تماس‌های شما اینجا نمایش داده می‌شود', Icons.call_outlined),
+          _buildEmptyState('هنوز گروهی ندارید', 'گروه‌های خود را بسازید و با دوستانتان در ارتباط باشید', Icons.group_outlined),
+          _buildProfile(theme, isDark),
         ],
       ),
       bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: theme.colorScheme.surface,
         selectedItemColor: AppColors.primary,
         unselectedItemColor: Colors.grey,
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
         type: BottomNavigationBarType.fixed,
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'چت‌ها'),
-          BottomNavigationBarItem(icon: Icon(Icons.call), label: 'تماس‌ها'),
-          BottomNavigationBarItem(icon: Icon(Icons.group), label: 'گروه‌ها'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'تنظیمات'),
+          BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_rounded), label: 'چت‌ها'),
+          BottomNavigationBarItem(icon: Icon(Icons.call_rounded), label: 'تماس‌ها'),
+          BottomNavigationBarItem(icon: Icon(Icons.group_rounded), label: 'گروه‌ها'),
+          BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'پروفایل'),
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {},
+        onPressed: _showStartChatDialog,
         backgroundColor: AppColors.primary,
-        child: const Icon(Icons.add_comment, color: Colors.white),
+        child: const Icon(Icons.add_comment_rounded, color: Colors.white),
+      ).animate().scale(delay: 500.ms, curve: Curves.easeOutBack),
+    );
+  }
+
+  // طراحی حالت خالی (Empty State) با انیمیشن
+  Widget _buildEmptyState(String title, String subtitle, IconData icon) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 100, color: Colors.grey.withOpacity(0.3))
+              .animate(onPlay: (c) => c.repeat(reverse: true))
+              .scale(begin: const Offset(0.9, 0.9), end: const Offset(1.1, 1.1), duration: 2.seconds),
+          const SizedBox(height: 24),
+          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 20, fontWeight: FontWeight.bold)).animate().fadeIn(delay: 200.ms),
+          const SizedBox(height: 8),
+          Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 14)).animate().fadeIn(delay: 400.ms),
+        ],
       ),
     );
   }
 
-  Widget _buildChatsList() {
-    return ListView.builder(
-      padding: const EdgeInsets.only(top: 10),
-      itemCount: dummyChats.length,
-      itemBuilder: (context, index) {
-        final chat = dummyChats[index];
-        return ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          leading: CircleAvatar(
-            radius: 26,
-            backgroundColor: AppColors.primary.withOpacity(0.2),
-            child: Icon(chat['isGroup'] == true ? Icons.group : (chat['isChannel'] == true ? Icons.campaign : Icons.person), color: AppColors.secondary),
-          ),
-          title: Text(chat['name'], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          subtitle: Text(chat['msg'], style: const TextStyle(color: AppColors.textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(chat['time'], style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-              const SizedBox(height: 6),
-              if (chat['unread'] > 0)
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-                  child: Text(chat['unread'].toString(), style: const TextStyle(color: Colors.white, fontSize: 10)),
-                )
-            ],
-          ),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(contactName: chat['name']))),
-        ).animate().fadeIn(delay: (index * 100).ms).slideX(begin: 0.1);
-      },
-    );
-  }
-
-  Widget _buildProfile() {
+  // بخش پروفایل کاربر
+  Widget _buildProfile(ThemeData theme, bool isDark) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       child: Column(
         children: [
           const SizedBox(height: 20),
           CircleAvatar(
-            radius: 50,
+            radius: 60,
             backgroundColor: AppColors.primary.withOpacity(0.2),
-            child: const Icon(Icons.person, size: 60, color: AppColors.primary),
-          ),
-          const SizedBox(height: 16),
-          Text(widget.user['displayName'] ?? 'کاربر', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-          Text('@${widget.user['username']}', style: const TextStyle(color: AppColors.textSecondary, fontSize: 16)),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.2), borderRadius: BorderRadius.circular(20)),
-            child: Text('ID: ${widget.user['pingId']}', style: const TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold)),
-          ),
-          const SizedBox(height: 30),
-          _buildSettingItem(Icons.person, 'پروفایل من'),
-          _buildSettingItem(Icons.group, 'گروه‌های من'),
-          _buildSettingItem(Icons.campaign, 'کانال‌های من'),
-          _buildSettingItem(Icons.bookmark, 'پیام‌های ذخیره شده'),
-          _buildSettingItem(Icons.settings, 'تنظیمات'),
+            child: const Icon(Icons.person, size: 70, color: AppColors.primary),
+          ).animate().scale(curve: Curves.easeOutBack),
           const SizedBox(height: 20),
-          TextButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.logout, color: Colors.red),
-            label: const Text('خروج از حساب', style: TextStyle(color: Colors.red)),
-          )
+          Text(
+            widget.user['displayName'] ?? 'کاربر پینگ',
+            style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 26, fontWeight: FontWeight.bold),
+          ).animate().fadeIn(),
+          Text(
+            '@${widget.user['username']}',
+            style: const TextStyle(color: Colors.grey, fontSize: 16),
+          ).animate().fadeIn(delay: 200.ms),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.secondary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.secondary.withOpacity(0.3)),
+            ),
+            child: Text(
+              'ID: ${widget.user['pingId']}',
+              style: const TextStyle(color: AppColors.secondary, fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ).animate().slideY(begin: 0.5, delay: 400.ms),
         ],
       ),
-    );
-  }
-
-  Widget _buildSettingItem(IconData icon, String title) {
-    return ListTile(
-      leading: Icon(icon, color: AppColors.textSecondary),
-      title: Text(title, style: const TextStyle(color: Colors.white)),
-      trailing: const Icon(Icons.chevron_left, color: AppColors.textSecondary),
-      onTap: () {},
     );
   }
 }
