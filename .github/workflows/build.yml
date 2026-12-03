@@ -27,11 +27,15 @@ jobs:
           channel: 'stable'
           cache: true
 
-      # پاک کردن پوشه اندروید (در صورت وجود) و ساخت مجدد آن توسط فلاتر
       - name: Clean and Recreate Android Folder
         run: |
           rm -rf android
           flutter create . --platforms=android
+
+      # 🚨 اضافه کردن مجوز اینترنت به صورت خودکار
+      - name: Add Internet Permission
+        run: |
+          sed -i '/<manifest xmlns:android="http:\/\/schemas.android.com\/apk\/res\/android">/a \    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
         run: flutter pub get
