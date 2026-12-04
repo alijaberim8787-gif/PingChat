@@ -72,7 +72,7 @@ class ApiService {
     return user;
   }
 
-  static Future<Map<String, dynamic>> sendMessage(int senderId, int receiverId, String text, {String? clientMessageId}) async {
+  static Future<Map<String, dynamic>?> sendMessage(int senderId, int receiverId, String text, {String? clientMessageId}) async {
     try {
       final body = <String, dynamic>{'sender_id': senderId, 'receiver_id': receiverId, 'text': text};
       if (clientMessageId != null) body['client_message_id'] = clientMessageId;
@@ -136,6 +136,22 @@ class ApiService {
   static Future<void> _saveUserData(Map<String, dynamic> user) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_data', jsonEncode(user));
+  }
+
+  static Future<Map<String, dynamic>?> getSavedUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('user_data');
+    if (saved == null || saved.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(saved);
+      if (decoded is Map) {
+        final user = Map<String, dynamic>.from(decoded);
+        if (user['id'] != null) return user;
+      }
+    } catch (_) {
+      await prefs.remove('user_data');
+    }
+    return null;
   }
 
   static Future<void> logout() async {
