@@ -24,8 +24,8 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  final _msgController = TextEditingController();
-  final _scrollController = ScrollController();
+  final TextEditingController _msgController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
   List<dynamic> _messages = [];
 
@@ -35,14 +35,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Timer? _pollingTimer;
 
-  int _localMessageCounter = 0;
-
-  int get _currentUserId {
-    return int.tryParse(
-          widget.currentUser['id']?.toString() ?? '',
-        ) ??
-        0;
-  }
+  int get _currentUserId =>
+      int.tryParse(widget.currentUser['id'].toString()) ?? 0;
 
   @override
   void initState() {
@@ -63,28 +57,20 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _pollingTimer?.cancel();
-
     _msgController.dispose();
     _scrollController.dispose();
-
     super.dispose();
   }
 
   bool get _isNearBottom {
-    if (!_scrollController.hasClients) {
-      return true;
-    }
+    if (!_scrollController.hasClients) return true;
 
     return _scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 100;
   }
 
-  // ---------------- LOAD MESSAGES ----------------
-
-  Future<void> _loadMessages({
-    bool silent = false,
-  }) async {
-    if (_isFetching) return;
+  Future<void> _loadMessages({bool silent = false}) async {
+    if (_isFetching || _currentUserId == 0) return;
 
     _isFetching = true;
 
@@ -96,35 +82,26 @@ class _ChatScreenState extends State<ChatScreen> {
 
       if (!mounted) return;
 
-      final localMessages = _messages.where((message) {
-        return message is Map &&
-            message['local_id'] != null;
+      final pendingLocals = _messages.where((message) {
+        return message is Map && message['local_id'] != null;
       }).toList();
 
-      final merged = <dynamic>[];
+      final Map<String, dynamic> merged = {};
 
       for (final message in remoteMessages) {
-        merged.add(message);
-      }
+        final id = message['id']?.toString();
 
-      for (final local in localMessages) {
-        final localId = local['local_id']?.toString();
-
-        final alreadyExists = merged.any((remote) {
-          if (remote is! Map) return false;
-
-          return remote['client_message_id']?.toString() ==
-                  localId ||
-              remote['id']?.toString() == localId;
-        });
-
-        if (!alreadyExists) {
-          merged.add(local);
+        if (id != null && id.isNotEmpty) {
+          merged[id] = message;
         }
       }
 
+      for (final message in pendingLocals) {
+        merged[message['local_id'].toString()] = message;
+      }
+
       setState(() {
-        _messages = merged;
+        _messages = merged.values.toList();
         _isLoading = false;
       });
 
@@ -132,23 +109,15 @@ class _ChatScreenState extends State<ChatScreen> {
         _scrollToBottom();
       }
     } catch (e) {
-      if (!mounted) return;
-
-      if (!silent) {
+      if (mounted && !silent) {
         setState(() {
           _isLoading = false;
         });
-
-        _showMessage(
-          e.toString().replaceFirst('Exception: ', ''),
-        );
       }
     } finally {
       _isFetching = false;
     }
   }
-
-  // ---------------- SEND MESSAGE ----------------
 
   Future<void> _sendMessage() async {
     if (_isSending) return;
@@ -157,17 +126,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (text.isEmpty) return;
 
-    if (_currentUserId <= 0 || widget.contactId <= 0) {
-      _showMessage('شناسه کاربر معتبر نیست');
+    if (_currentUserId == 0) {
+      _showMessage('شناسه کاربر معتبر نیست.');
       return;
     }
 
     final localId =
-        'local_${DateTime.now().microsecondsSinceEpoch}_${_localMessageCounter++}';
+        'local_${DateTime.now().microsecondsSinceEpoch}';
 
     final localMessage = <String, dynamic>{
       'local_id': localId,
-      'client_message_id': localId,
       'sender_id': _currentUserId,
       'receiver_id': widget.contactId,
       'text': text,
@@ -181,11 +149,9 @@ class _ChatScreenState extends State<ChatScreen> {
     });
 
     _msgController.clear();
-
     _scrollToBottom();
 
     try {
-      // ارسال شناسه فرستنده و گیرنده به API
       final saved = await ApiService.sendMessage(
         _currentUserId,
         widget.contactId,
@@ -198,40 +164,34 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() {
         final index = _messages.indexWhere(
           (message) =>
-              message is Map &&
-              message['local_id'] == localId,
+              message is Map && message['local_id'] == localId,
         );
 
         if (index != -1) {
           _messages[index] = {
-            ...localMessage,
             ...saved,
-            'local_id': localId,
             'status': 'sent',
           };
         }
       });
 
-      _loadMessages(silent: true);
+      await _loadMessages(silent: true);
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
         final index = _messages.indexWhere(
           (message) =>
-              message is Map &&
-              message['local_id'] == localId,
+              message is Map && message['local_id'] == localId,
         );
 
         if (index != -1) {
-          _messages[index]['status'] = 'failed';
           _messages[index]['time'] = 'ارسال نشد';
+          _messages[index]['status'] = 'failed';
         }
       });
 
-      _showMessage(
-        e.toString().replaceFirst('Exception: ', ''),
-      );
+      _showMessage('ارسال پیام ناموفق بود. دوباره تلاش کنید.');
     } finally {
       if (mounted) {
         setState(() {
@@ -241,19 +201,18 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  // ---------------- RETRY MESSAGE ----------------
-
-  Future<void> _retryMessage(
-    Map<String, dynamic> message,
-  ) async {
-    final localId = message['local_id']?.toString();
+  Future<void> _retryMessage(Map<String, dynamic> message) async {
     final text = message['text']?.toString() ?? '';
 
-    if (localId == null || text.isEmpty) return;
+    if (text.isEmpty) return;
+
+    final localId = message['local_id']?.toString();
+
+    if (localId == null) return;
 
     setState(() {
-      message['status'] = 'sending';
       message['time'] = 'در حال ارسال';
+      message['status'] = 'sending';
     });
 
     try {
@@ -269,47 +228,39 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() {
         final index = _messages.indexWhere(
           (item) =>
-              item is Map &&
-              item['local_id'] == localId,
+              item is Map && item['local_id'] == localId,
         );
 
         if (index != -1) {
           _messages[index] = {
-            ...message,
             ...saved,
-            'local_id': localId,
             'status': 'sent',
           };
         }
       });
 
-      _loadMessages(silent: true);
+      await _loadMessages(silent: true);
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        message['status'] = 'failed';
         message['time'] = 'ارسال نشد';
+        message['status'] = 'failed';
       });
 
-      _showMessage(
-        e.toString().replaceFirst('Exception: ', ''),
-      );
+      _showMessage('ارسال مجدد پیام ناموفق بود.');
     }
   }
 
-  // ---------------- UI HELPERS ----------------
-
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.surface,
-        ),
-      );
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   void _scrollToBottom() {
@@ -324,7 +275,123 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  // ---------------- BUILD ----------------
+  Widget _buildMessage(Map<String, dynamic> msg, bool isDark) {
+    final isMe =
+        msg['sender_id']?.toString() == _currentUserId.toString();
+
+    final isFailed =
+        msg['status'] == 'failed' || msg['time'] == 'ارسال نشد';
+
+    final isSending = msg['status'] == 'sending';
+
+    final text = msg['text']?.toString() ?? '';
+    final time = msg['time']?.toString() ?? '';
+
+    return Align(
+      alignment: isMe ? Alignment.centerLeft : Alignment.centerRight,
+      child: GestureDetector(
+        onLongPress: isFailed ? () => _retryMessage(msg) : null,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.75,
+          ),
+          decoration: BoxDecoration(
+            gradient: isMe && !isFailed
+                ? AppColors.neonGradient
+                : null,
+            color: isFailed
+                ? Colors.redAccent
+                : (isMe
+                    ? null
+                    : (isDark
+                        ? AppColors.surface
+                        : Colors.grey[300])),
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(20),
+              topRight: const Radius.circular(20),
+              bottomLeft:
+                  isMe ? Radius.zero : const Radius.circular(20),
+              bottomRight:
+                  isMe ? const Radius.circular(20) : Radius.zero,
+            ),
+            boxShadow: isMe && !isFailed
+                ? [
+                    BoxShadow(
+                      color: AppColors.primary.withOpacity(0.3),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                text,
+                style: TextStyle(
+                  color: isMe || isFailed
+                      ? Colors.white
+                      : (isDark ? Colors.white : Colors.black),
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    time,
+                    style: TextStyle(
+                      color: isMe || isFailed
+                          ? Colors.white70
+                          : Colors.grey,
+                      fontSize: 10,
+                    ),
+                  ),
+                  if (isSending) ...[
+                    const SizedBox(width: 6),
+                    const SizedBox(
+                      width: 10,
+                      height: 10,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.5,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                  if (isMe && !isFailed && !isSending) ...[
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.done_all,
+                      size: 14,
+                      color: Colors.white70,
+                    ),
+                  ],
+                  if (isFailed) ...[
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => _retryMessage(msg),
+                      child: const Icon(
+                        Icons.refresh,
+                        size: 18,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.1);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -335,12 +402,10 @@ class _ChatScreenState extends State<ChatScreen> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-
       appBar: AppBar(
         backgroundColor:
             theme.colorScheme.surface.withOpacity(0.8),
         elevation: 0,
-
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back,
@@ -348,7 +413,6 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           onPressed: () => Navigator.pop(context),
         ),
-
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -359,9 +423,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 fontWeight: FontWeight.bold,
               ),
             ),
-
             const Text(
-              'گفتگو',
+              'آنلاین',
               style: TextStyle(
                 color: AppColors.secondary,
                 fontSize: 12,
@@ -370,7 +433,6 @@ class _ChatScreenState extends State<ChatScreen> {
           ],
         ),
       ),
-
       body: _isLoading
           ? const Center(
               child: CircularProgressIndicator(
@@ -379,221 +441,34 @@ class _ChatScreenState extends State<ChatScreen> {
             )
           : Column(
               children: [
-                // ---------------- MESSAGE LIST ----------------
-
                 Expanded(
                   child: _messages.isEmpty
                       ? const Center(
                           child: Text(
                             'شروع به پیام دادن کنید...',
-                            style: TextStyle(
-                              color: Colors.grey,
-                            ),
+                            style: TextStyle(color: Colors.grey),
                           ),
                         )
                       : ListView.builder(
                           controller: _scrollController,
                           padding: const EdgeInsets.all(16),
                           itemCount: _messages.length,
-
                           itemBuilder: (context, index) {
                             final msg = _messages[index];
 
-                            final isMe =
-                                msg['sender_id']?.toString() ==
-                                _currentUserId.toString();
+                            if (msg is! Map<String, dynamic>) {
+                              return const SizedBox.shrink();
+                            }
 
-                            final status =
-                                msg['status']?.toString();
-
-                            final isFailed =
-                                status == 'failed';
-
-                            final isSending =
-                                status == 'sending';
-
-                            final messageText =
-                                msg['text']?.toString() ?? '';
-
-                            final messageTime =
-                                msg['time']?.toString() ?? '';
-
-                            return Align(
-                              alignment: isMe
-                                  ? Alignment.centerLeft
-                                  : Alignment.centerRight,
-
-                              child: Container(
-                                margin: const EdgeInsets.only(
-                                  bottom: 12,
-                                ),
-
-                                padding:
-                                    const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-
-                                constraints: BoxConstraints(
-                                  maxWidth:
-                                      MediaQuery.of(context)
-                                              .size
-                                              .width *
-                                          0.78,
-                                ),
-
-                                decoration: BoxDecoration(
-                                  gradient:
-                                      isMe && !isFailed
-                                          ? AppColors.neonGradient
-                                          : null,
-
-                                  color: isFailed
-                                      ? Colors.redAccent
-                                      : (isMe
-                                          ? null
-                                          : (isDark
-                                              ? AppColors.surface
-                                              : Colors.grey[300])),
-
-                                  borderRadius:
-                                      BorderRadius.only(
-                                    topLeft:
-                                        const Radius.circular(20),
-                                    topRight:
-                                        const Radius.circular(20),
-                                    bottomLeft: isMe
-                                        ? Radius.zero
-                                        : const Radius.circular(20),
-                                    bottomRight: isMe
-                                        ? const Radius.circular(20)
-                                        : Radius.zero,
-                                  ),
-
-                                  boxShadow:
-                                      isMe && !isFailed
-                                          ? [
-                                              BoxShadow(
-                                                color: AppColors
-                                                    .primary
-                                                    .withOpacity(0.3),
-                                                blurRadius: 10,
-                                                offset:
-                                                    const Offset(0, 4),
-                                              ),
-                                            ]
-                                          : null,
-                                ),
-
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.end,
-
-                                  children: [
-                                    Text(
-                                      messageText,
-                                      style: TextStyle(
-                                        color: isMe || isFailed
-                                            ? Colors.white
-                                            : (isDark
-                                                ? Colors.white
-                                                : Colors.black),
-                                        fontSize: 15,
-                                      ),
-                                    ),
-
-                                    const SizedBox(height: 6),
-
-                                    Row(
-                                      mainAxisSize:
-                                          MainAxisSize.min,
-
-                                      children: [
-                                        if (isFailed)
-                                          TextButton(
-                                            onPressed: () {
-                                              _retryMessage(
-                                                Map<String, dynamic>.from(
-                                                  msg,
-                                                ),
-                                              );
-                                            },
-                                            style: TextButton.styleFrom(
-                                              padding:
-                                                  const EdgeInsets
-                                                      .symmetric(
-                                                horizontal: 4,
-                                              ),
-                                              minimumSize: Size.zero,
-                                              tapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
-                                            ),
-                                            child: const Text(
-                                              'تلاش دوباره',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 10,
-                                              ),
-                                            ),
-                                          )
-                                        else if (isSending)
-                                          const Padding(
-                                            padding:
-                                                EdgeInsets.only(
-                                              left: 5,
-                                            ),
-                                            child: SizedBox(
-                                              width: 10,
-                                              height: 10,
-                                              child:
-                                                  CircularProgressIndicator(
-                                                strokeWidth: 1.5,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ),
-
-                                        Text(
-                                          messageTime,
-                                          style: TextStyle(
-                                            color: isMe || isFailed
-                                                ? Colors.white70
-                                                : Colors.grey,
-                                            fontSize: 10,
-                                          ),
-                                        ),
-
-                                        if (isMe &&
-                                            status == 'sent') ...[
-                                          const SizedBox(width: 4),
-                                          const Icon(
-                                            Icons.done,
-                                            size: 14,
-                                            color: Colors.white70,
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                                .animate()
-                                .fadeIn(duration: 250.ms)
-                                .slideY(begin: 0.1);
+                            return _buildMessage(msg, isDark);
                           },
                         ),
                 ),
-
-                // ---------------- MESSAGE INPUT ----------------
-
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 12,
                   ),
-
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surface,
                     border: Border(
@@ -602,49 +477,43 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                   ),
-
                   child: SafeArea(
                     child: Row(
                       children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.attach_file,
+                            color: AppColors.secondary,
+                          ),
+                          onPressed: () {},
+                        ),
                         Expanded(
                           child: TextField(
                             controller: _msgController,
-
                             style: TextStyle(
                               color: theme.colorScheme.onSurface,
                             ),
-
                             textInputAction: TextInputAction.send,
-
                             onSubmitted: (_) => _sendMessage(),
-
                             decoration: InputDecoration(
                               hintText: 'پیام خود را بنویسید...',
-                              hintStyle: const TextStyle(
-                                color: Colors.grey,
-                              ),
-
+                              hintStyle:
+                                  const TextStyle(color: Colors.grey),
                               border: InputBorder.none,
                               filled: true,
-
                               fillColor:
                                   theme.scaffoldBackgroundColor,
-
                               contentPadding:
                                   const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 14,
                               ),
-
                               enabledBorder: OutlineInputBorder(
-                                borderRadius:
-                                    BorderRadius.circular(24),
+                                borderRadius: BorderRadius.circular(24),
                                 borderSide: BorderSide.none,
                               ),
-
                               focusedBorder: OutlineInputBorder(
-                                borderRadius:
-                                    BorderRadius.circular(24),
+                                borderRadius: BorderRadius.circular(24),
                                 borderSide: const BorderSide(
                                   color: AppColors.primary,
                                   width: 1.5,
@@ -653,26 +522,20 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                           ),
                         ),
-
                         const SizedBox(width: 8),
-
                         GestureDetector(
                           onTap: _sendMessage,
-
                           child: Container(
                             padding: const EdgeInsets.all(14),
-
                             decoration: const BoxDecoration(
                               gradient: AppColors.neonGradient,
                               shape: BoxShape.circle,
                             ),
-
                             child: _isSending
                                 ? const SizedBox(
                                     width: 24,
                                     height: 24,
-                                    child:
-                                        CircularProgressIndicator(
+                                    child: CircularProgressIndicator(
                                       strokeWidth: 2,
                                       color: Colors.white,
                                     ),
