@@ -152,7 +152,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildChatsList(ThemeData theme, bool isDark) {
     if (_isLoadingChats) return const Center(child: CircularProgressIndicator(color: AppColors.primary));
     
-    // فقط یک بخش برای پیام‌های ذخیره شده
     final savedChat = ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       leading: const CircleAvatar(radius: 26, backgroundColor: AppColors.primary, child: Icon(Icons.bookmark, color: Colors.white)),
@@ -245,14 +244,34 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 10),
         _buildSettingItem(Icons.person, 'اطلاعات حساب', 'نام، شماره و بیوگرافی'),
         _buildSettingItem(Icons.security, 'حریم خصوصی', 'آخرین بازدید، عکس پروفایل'),
+        _buildSettingItem(Icons.phonelink_lock, 'دستگاه‌های فعال', 'مدیریت دستگاه‌های وارد شده'),
         const Divider(color: Colors.grey),
+        
+        const Text('تنظیمات پیام‌ها', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+        const SizedBox(height: 10),
+        _buildSwitchItem('اعلان‌ها', 'نمایش اعلان پیام‌های جدید', true),
+        _buildSwitchItem('لرزش', 'لرزش هنگام دریافت پیام', true),
+        _buildSettingItem(Icons.wallpaper, 'پس‌زمینه چت', 'تغییر تصویر پس‌زمینه'),
+        _buildSettingItem(Icons.text_fields, 'اندازه فونت', 'کوچک، متوسط، بزرگ'),
+        _buildSettingItem(Icons.emoji_emotions, 'استیکرها و ایموجی‌ها', 'مدیریت استیکرها'),
+        const Divider(color: Colors.grey),
+
         const Text('تنظیمات عمومی', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
         const SizedBox(height: 10),
         _buildSettingItem(Icons.language, 'زبان برنامه', 'فارسی، انگلیسی'),
         _buildSettingItem(Icons.dark_mode, 'حالت تاریک', 'تغییر تم برنامه'),
+        _buildSettingItem(Icons.data_usage, 'مصرف داده', 'مدیریت دانلود خودکار'),
+        _buildSettingItem(Icons.cleaning_services, 'پاک کردن حافظه کش', 'آزادسازی فضای ذخیره‌سازی'),
+        const Divider(color: Colors.grey),
+
+        const Text('پشتیبانی', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+        const SizedBox(height: 10),
+        _buildSettingItem(Icons.help_outline, 'سوالات متداول', 'پاسخ به سوالات شما'),
+        _buildSettingItem(Icons.support_agent, 'پشتیبانی', 'ارتباط با تیم پینگ چت'),
+        _buildSettingItem(Icons.info_outline, 'درباره ما', 'نسخه 1.0.0'),
         const SizedBox(height: 20),
         TextButton.icon(
-          onPressed: () async { await ApiService.logout(); if (mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const AuthScreen()), (route) => false); },
+          onPressed: () async { await ApiService.logout(); if (context.mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const AuthScreen()), (route) => false); },
           icon: const Icon(Icons.exit_to_app, color: Colors.red),
           label: const Text('خروج از حساب کاربری', style: TextStyle(color: Colors.red, fontSize: 16)),
         )
@@ -267,6 +286,21 @@ class _HomeScreenState extends State<HomeScreen> {
       subtitle: Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
       trailing: const Icon(Icons.chevron_left, color: Colors.grey),
       onTap: () {},
+    );
+  }
+
+  Widget _buildSwitchItem(String title, String subtitle, bool initialValue) {
+    return StatefulBuilder(
+      builder: (context, setState) {
+        bool val = initialValue;
+        return SwitchListTile(
+          value: val,
+          activeColor: AppColors.primary,
+          title: Text(title, style: const TextStyle(color: Colors.white)),
+          subtitle: Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          onChanged: (v) => setState(() => val = v),
+        );
+      }
     );
   }
 }
