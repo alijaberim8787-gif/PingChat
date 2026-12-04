@@ -1,7 +1,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,199 +9,148 @@ class ApiService {
   static const String baseUrl = 'https://mrpingo.ir/api';
   static const Duration _timeout = Duration(seconds: 20);
 
-  // ---------------- HEADERS ----------------
-
   static Future<Map<String, String>> _getHeaders() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_token');
 
     return {
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/json; charset=UTF-8',
       'Accept': 'application/json',
       if (token != null && token.isNotEmpty)
         'Authorization': 'Bearer $token',
     };
   }
 
-  // ---------------- JSON HELPERS ----------------
-
   static dynamic _decode(http.Response response) {
     try {
-      final body = utf8.decode(response.bodyBytes);
-
-      if (body.trim().isEmpty) return null;
-
-      return jsonDecode(body);
+      return jsonDecode(utf8.decode(response.bodyBytes));
     } catch (_) {
-      throw const FormatException(
-        'پاسخ دریافتی از سرور معتبر نیست',
-      );
+      return null;
     }
   }
 
-  static Map<String, dynamic> _asMap(dynamic data) {
+  static String _errorMessage(dynamic data, int statusCode) {
     if (data is Map) {
-      return Map<String, dynamic>.from(data);
-    }
+      final message = data['message'] ??
+          data['error'] ??
+          data['detail'];
 
-    throw const FormatException(
-      'ساختار اطلاعات دریافتی معتبر نیست',
-    );
-  }
-
-  static String _errorMessage(
-    http.Response response,
-    String defaultMessage,
-  ) {
-    try {
-      final data = _decode(response);
-
-      if (data is Map) {
-        final message =
-            data['message'] ??
-            data['error'] ??
-            data['detail'];
-
-        if (message != null && message.toString().isNotEmpty) {
-          return message.toString();
-        }
+      if (message != null && message.toString().trim().isNotEmpty) {
+        return message.toString();
       }
-    } catch (_) {}
-
-    return '$defaultMessage (کد ${response.statusCode})';
-  }
-
-  static String _handleError(Object error) {
-    if (error is SocketException ||
-        error is http.ClientException) {
-      return 'اتصال به اینترنت یا سرور برقرار نشد.';
     }
 
-    if (error is TimeoutException) {
-      return 'زمان درخواست به پایان رسید. دوباره تلاش کنید.';
+    switch (statusCode) {
+      case 400:
+        return 'اطلاعات ارسالی معتبر نیست.';
+      case 401:
+        return 'نشست شما منقضی شده است. دوباره وارد شوید.';
+      case 403:
+        return 'اجازه انجام این عملیات را ندارید.';
+      case 404:
+        return 'آدرس یا اطلاعات موردنظر پیدا نشد.';
+      case 422:
+        return 'اطلاعات پیام قابل قبول نیست.';
+      case 429:
+        return 'تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.';
+      case 500:
+      case 502:
+      case 503:
+      case 504:
+        return 'سرور موقتاً با مشکل مواجه شده است.';
+      default:
+        return 'خطا در ارتباط با سرور (کد $statusCode)';
     }
-
-    return error.toString().replaceFirst('Exception: ', '');
   }
 
-  static List<dynamic> _extractList(
-    dynamic data, {
-    int depth = 0,
-  }) {
+  static String _networkError(Object error) {
+    final value = error.toString();
+
+    if (value.contains('SocketException') ||
+        value.contains('Failed host lookup') ||
+        value.contains('Network is unreachable')) {
+      return 'اتصال به اینترنت یا سرور برقرار نیست.';
+    }
+
+    if (value.contains('TimeoutException')) {
+      return 'زمان انتظار برای پاسخ سرور تمام شد.';
+    }
+
+    if (value.contains('HandshakeException') ||
+        value.contains('CERTIFICATE_VERIFY_FAILED')) {
+      return 'ارتباط امن با سرور برقرار نشد.';
+    }
+
+    return value.replaceFirst('Exception: ', '');
+  }
+
+  static Map<String, dynamic> _asMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+    return {};
+  }
+
+  static List<Map<String, dynamic>> _extractList(dynamic data) {
     if (data is List) {
-      return data;
+      return data
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
     }
 
-    if (data is Map && depth < 5) {
-      for (final key in const [
-        'conversations',
-        'messages',
-        'data',
-        'results',
-      ]) {
-        if (data[key] is List) {
-          return data[key] as List<dynamic>;
-        }
+    if (data is! Map) return [];
+
+    final map = _asMap(data);
+
+    for (final key in [
+      'messages',
+      'conversations',
+      'results',
+      'data',
+    ]) {
+      final value = map[key];
+
+      if (value is List) {
+        return value
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
       }
 
-      for (final key in const [
-        'data',
-        'result',
-      ]) {
-        if (data[key] is Map) {
-          return _extractList(
-            data[key],
-            depth: depth + 1,
-          );
-        }
+      if (value is Map) {
+        final nested = _extractList(value);
+        if (nested.isNotEmpty) return nested;
       }
     }
 
-    throw const FormatException(
-      'ساختار لیست دریافتی از سرور معتبر نیست',
-    );
+    return [];
   }
 
-  static Map<String, dynamic> _normalizeMessage(
-    dynamic value,
-  ) {
-    final message = _asMap(value);
-    final normalized = Map<String, dynamic>.from(message);
+  static Map<String, dynamic> _extractObject(dynamic data) {
+    if (data is! Map) return {};
 
-    normalized['sender_id'] ??=
-        message['senderId'] ??
-        message['from_id'] ??
-        message['fromId'];
+    final map = _asMap(data);
 
-    normalized['receiver_id'] ??=
-        message['receiverId'] ??
-        message['recipient_id'] ??
-        message['to_id'] ??
-        message['toId'];
-
-    normalized['text'] ??=
-        message['content'] ??
-        message['body'] ??
-        message['message_text'];
-
-    normalized['time'] ??=
-        message['created_at'] ??
-        message['timestamp'] ??
-        message['sent_at'] ??
-        '';
-
-    normalized['id'] ??=
-        message['message_id'] ??
-        message['messageId'];
-
-    normalized['client_message_id'] ??=
-        message['clientMessageId'];
-
-    return normalized;
-  }
-
-  static dynamic _extractMessage(
-    dynamic data, {
-    int depth = 0,
-  }) {
-    if (data is List) {
-      if (data.isEmpty) return null;
-
-      return _extractMessage(
-        data.first,
-        depth: depth + 1,
-      );
+    if (map['user'] is Map) {
+      return _asMap(map['user']);
     }
 
-    if (data is Map && depth < 5) {
-      for (final key in const [
-        'message',
-        'data',
-        'result',
-      ]) {
-        final nested = data[key];
+    if (map['data'] is Map) {
+      final nested = _asMap(map['data']);
 
-        if (nested is Map || nested is List) {
-          final result = _extractMessage(
-            nested,
-            depth: depth + 1,
-          );
-
-          if (result != null) return result;
-        }
+      if (nested['user'] is Map) {
+        return _asMap(nested['user']);
       }
 
-      if (data.containsKey('text') ||
-          data.containsKey('content') ||
-          data.containsKey('body')) {
-        return data;
-      }
+      return nested;
     }
 
-    return null;
+    return map;
   }
 
-  // ---------------- LOGIN ----------------
+  // ---------------- AUTH ----------------
 
   static Future<Map<String, dynamic>> login(
     String username,
@@ -222,27 +170,26 @@ class ApiService {
 
       final data = _decode(response);
 
-      if (response.statusCode != 200) {
-        throw Exception(
-          _errorMessage(response, 'خطا در ورود به حساب'),
-        );
+      if (response.statusCode == 200) {
+        final map = _asMap(data);
+        final user = _extractObject(map);
+
+        final token = map['token'] ??
+            (map['data'] is Map ? map['data']['token'] : null);
+
+        if (user.isEmpty || token == null) {
+          throw Exception('پاسخ ورود از سرور معتبر نیست.');
+        }
+
+        await _saveUserData(token.toString(), user);
+        return user;
       }
 
-      final result = _asMap(data);
-      final user = _asMap(result['user']);
-
-      await _saveUserData(
-        result['token']?.toString(),
-        user,
-      );
-
-      return user;
+      throw Exception(_errorMessage(data, response.statusCode));
     } catch (e) {
-      throw Exception(_handleError(e));
+      throw Exception(_networkError(e));
     }
   }
-
-  // ---------------- REGISTER ----------------
 
   static Future<Map<String, dynamic>> register(
     String username,
@@ -264,73 +211,63 @@ class ApiService {
 
       final data = _decode(response);
 
-      if (response.statusCode != 200 &&
-          response.statusCode != 201) {
-        throw Exception(
-          _errorMessage(response, 'خطا در ثبت‌نام'),
-        );
+      if (response.statusCode == 200 ||
+          response.statusCode == 201) {
+        final map = _asMap(data);
+        final user = _extractObject(map);
+
+        final token = map['token'] ??
+            (map['data'] is Map ? map['data']['token'] : null);
+
+        if (user.isEmpty || token == null) {
+          throw Exception('پاسخ ثبت‌نام از سرور معتبر نیست.');
+        }
+
+        await _saveUserData(token.toString(), user);
+        return user;
       }
 
-      final result = _asMap(data);
-      final user = _asMap(result['user']);
-
-      await _saveUserData(
-        result['token']?.toString(),
-        user,
-      );
-
-      return user;
+      throw Exception(_errorMessage(data, response.statusCode));
     } catch (e) {
-      throw Exception(_handleError(e));
+      throw Exception(_networkError(e));
     }
   }
 
-  // ---------------- SAVE USER ----------------
-
   static Future<void> _saveUserData(
-    String? token,
+    String token,
     Map<String, dynamic> user,
   ) async {
     final prefs = await SharedPreferences.getInstance();
 
-    if (token != null && token.isNotEmpty) {
-      await prefs.setString('auth_token', token);
-    }
-
-    await prefs.setString(
-      'user_data',
-      jsonEncode(user),
-    );
+    await prefs.setString('auth_token', token);
+    await prefs.setString('user_data', jsonEncode(user));
   }
-
-  // ---------------- GET SAVED USER ----------------
 
   static Future<Map<String, dynamic>?> getSavedUser() async {
     final prefs = await SharedPreferences.getInstance();
-
     final saved = prefs.getString('user_data');
 
-    if (saved == null || saved.isEmpty) {
-      return null;
-    }
+    if (saved == null) return null;
 
     try {
       final decoded = jsonDecode(saved);
-
-      if (decoded is Map) {
-        return Map<String, dynamic>.from(decoded);
-      }
-
-      return null;
+      return _asMap(decoded);
     } catch (_) {
-      await prefs.remove('user_data');
       return null;
     }
   }
 
-  // ---------------- GET CONVERSATIONS ----------------
+  static Future<void> logout() async {
+    final prefs = await SharedPreferences.getInstance();
 
-  static Future<List<dynamic>> getConversations(
+    // پیام‌های ذخیره‌شده چت را پاک نمی‌کنیم.
+    await prefs.remove('auth_token');
+    await prefs.remove('user_data');
+  }
+
+  // ---------------- CONVERSATIONS ----------------
+
+  static Future<List<Map<String, dynamic>>> getConversations(
     int userId,
   ) async {
     try {
@@ -341,20 +278,16 @@ class ApiService {
           )
           .timeout(_timeout);
 
-      if (response.statusCode != 200) {
-        throw Exception(
-          _errorMessage(
-            response,
-            'خطا در دریافت گفتگوها',
-          ),
-        );
-      }
-
       final data = _decode(response);
 
-      return _extractList(data);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300) {
+        return _extractList(data);
+      }
+
+      throw Exception(_errorMessage(data, response.statusCode));
     } catch (e) {
-      throw Exception(_handleError(e));
+      throw Exception(_networkError(e));
     }
   }
 
@@ -364,41 +297,32 @@ class ApiService {
     String pingId,
   ) async {
     try {
-      final id = pingId.trim();
-
-      if (id.isEmpty) return null;
-
       final response = await http
           .get(
             Uri.parse(
-              '$baseUrl/search_user/${Uri.encodeComponent(id)}',
+              '$baseUrl/search_user/${Uri.encodeComponent(pingId)}',
             ),
             headers: await _getHeaders(),
           )
           .timeout(_timeout);
 
-      if (response.statusCode == 404) {
-        return null;
+      final data = _decode(response);
+
+      if (response.statusCode == 404) return null;
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300) {
+        if (data is Map && data['success'] == false) {
+          return null;
+        }
+
+        final user = _extractObject(data);
+        return user.isEmpty ? null : user;
       }
 
-      if (response.statusCode != 200) {
-        throw Exception(
-          _errorMessage(
-            response,
-            'خطا در جستجوی کاربر',
-          ),
-        );
-      }
-
-      final data = _asMap(_decode(response));
-
-      if (data['user'] is Map) {
-        return _asMap(data['user']);
-      }
-
-      return data;
+      throw Exception(_errorMessage(data, response.statusCode));
     } catch (e) {
-      throw Exception(_handleError(e));
+      throw Exception(_networkError(e));
     }
   }
 
@@ -411,31 +335,28 @@ class ApiService {
     try {
       final response = await http
           .get(
-            Uri.parse(
-              '$baseUrl/get_messages/$user1/$user2',
-            ),
+            Uri.parse('$baseUrl/get_messages/$user1/$user2'),
             headers: await _getHeaders(),
           )
           .timeout(_timeout);
 
-      if (response.statusCode != 200) {
-        throw Exception(
-          _errorMessage(
-            response,
-            'خطا در دریافت پیام‌ها',
-          ),
-        );
-      }
-
       final data = _decode(response);
 
-      final messages = _extractList(data);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300) {
+        if (data is Map && data['success'] == false) {
+          throw Exception(
+            data['message']?.toString() ??
+                'دریافت پیام‌ها ناموفق بود.',
+          );
+        }
 
-      return messages
-          .map(_normalizeMessage)
-          .toList(growable: true);
+        return _extractList(data);
+      }
+
+      throw Exception(_errorMessage(data, response.statusCode));
     } catch (e) {
-      throw Exception(_handleError(e));
+      throw Exception(_networkError(e));
     }
   }
 
@@ -448,63 +369,47 @@ class ApiService {
     String? clientMessageId,
   }) async {
     try {
-      final messageText = text.trim();
-
-      if (messageText.isEmpty) {
-        throw Exception('متن پیام نمی‌تواند خالی باشد');
-      }
-
-      final body = <String, dynamic>{
-        'sender_id': senderId,
-        'receiver_id': receiverId,
-        'text': messageText,
-      };
-
-      if (clientMessageId != null) {
-        body['client_message_id'] = clientMessageId;
-      }
-
       final response = await http
           .post(
             Uri.parse('$baseUrl/send_message'),
             headers: await _getHeaders(),
-            body: jsonEncode(body),
+            body: jsonEncode({
+              'sender_id': senderId,
+              'receiver_id': receiverId,
+              'text': text,
+              if (clientMessageId != null)
+                'client_message_id': clientMessageId,
+            }),
           )
           .timeout(_timeout);
 
-      if (response.statusCode != 200 &&
-          response.statusCode != 201 &&
-          response.statusCode != 202) {
-        throw Exception(
-          _errorMessage(
-            response,
-            'خطا در ارسال پیام',
-          ),
-        );
-      }
-
       final data = _decode(response);
-      final saved = _extractMessage(data);
 
-      if (saved != null) {
-        return _normalizeMessage(saved);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300) {
+        if (data is Map && data['success'] == false) {
+          throw Exception(
+            data['message']?.toString() ??
+                'سرور ارسال پیام را تأیید نکرد.',
+          );
+        }
+
+        final result = _extractObject(data);
+
+        return {
+          ...result,
+          'sender_id': result['sender_id'] ?? senderId,
+          'receiver_id': result['receiver_id'] ?? receiverId,
+          'text': result['text'] ?? text,
+          if (clientMessageId != null)
+            'client_message_id':
+                result['client_message_id'] ?? clientMessageId,
+        };
       }
 
-      return _normalizeMessage({
-        ...body,
-        'time': DateTime.now().toIso8601String(),
-      });
+      throw Exception(_errorMessage(data, response.statusCode));
     } catch (e) {
-      throw Exception(_handleError(e));
+      throw Exception(_networkError(e));
     }
-  }
-
-  // ---------------- LOGOUT ----------------
-
-  static Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.remove('auth_token');
-    await prefs.remove('user_data');
   }
 }
