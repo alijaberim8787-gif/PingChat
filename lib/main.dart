@@ -7,8 +7,10 @@ import 'screens/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // خواندن تم ذخیره شده در گوشی
   final prefs = await SharedPreferences.getInstance();
   final isDark = prefs.getBool('is_dark_mode') ?? true;
+
   runApp(
     ChangeNotifierProvider(
       create: (_) => ThemeProvider(isDark),
@@ -17,6 +19,7 @@ void main() async {
   );
 }
 
+// کلاس مدیریت تم
 class ThemeProvider extends ChangeNotifier {
   ThemeMode themeMode;
   ThemeProvider(bool isDark) : themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
@@ -27,7 +30,7 @@ class ThemeProvider extends ChangeNotifier {
     themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('is_dark_mode', themeMode == ThemeMode.dark);
-    notifyListeners();
+    notifyListeners(); // باعث آپدیت شدن کل برنامه می‌شود
   }
 }
 
@@ -51,10 +54,12 @@ class PingChatApp extends StatelessWidget {
           ],
           supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
           locale: const Locale('fa', 'IR'),
-          builder: (context, child) => Directionality(
-            textDirection: TextDirection.rtl,
-            child: child!,
-          ),
+          builder: (context, child) {
+            return Directionality(
+              textDirection: TextDirection.rtl, // راست‌چین کردن کل برنامه
+              child: child!,
+            );
+          },
           home: const SplashScreen(),
         );
       },
